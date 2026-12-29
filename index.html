@@ -1,0 +1,1494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>The Mega Boot Man — 3D Action RPG</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #070b14; color: #f1f5f9;
+    font-family: 'Inter', sans-serif;
+  }
+  .font-fantasy { font-family: 'Cinzel', serif; }
+  #game-canvas {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    display: block; z-index: 1;
+  }
+  .glass {
+    background: rgba(10, 16, 30, 0.78);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55);
+  }
+  .glass-gold {
+    background: rgba(18, 14, 8, 0.85);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(250, 204, 21, 0.45);
+    box-shadow: 0 0 24px rgba(250, 204, 21, 0.15);
+  }
+  .btn-storm {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border: 1px solid rgba(125, 211, 252, 0.6);
+    box-shadow: 0 4px 18px rgba(14, 165, 233, 0.4);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-storm:hover { filter: brightness(1.15); transform: translateY(-1px); }
+  .btn-storm:active { transform: translateY(1px) scale(0.98); }
+  .btn-gold {
+    background: linear-gradient(135deg, #ca8a04, #eab308);
+    color: #0f172a;
+    border: 1px solid rgba(254, 240, 138, 0.8);
+    box-shadow: 0 4px 18px rgba(234, 179, 8, 0.4);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-gold:hover { filter: brightness(1.1); transform: translateY(-1px); }
+  .bar-fill { transition: width 0.2s ease; }
+  .dmg-float {
+    position: fixed; pointer-events: none; z-index: 40;
+    font-weight: 800; text-shadow: 0 2px 6px rgba(0,0,0,0.9);
+    animation: floatUp 1s ease-out forwards;
+  }
+  @keyframes floatUp {
+    0% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+    100% { opacity: 0; transform: translate(-50%, -62px) scale(0.85); }
+  }
+  @keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 12px rgba(56, 189, 248, 0.45); }
+    50% { box-shadow: 0 0 26px rgba(56, 189, 248, 0.9); }
+  }
+  .pulse-cyan { animation: pulseGlow 2s infinite; }
+  .scrollable::-webkit-scrollbar { width: 6px; }
+  .scrollable::-webkit-scrollbar-track { background: rgba(15,23,42,0.5); border-radius: 99px; }
+  .scrollable::-webkit-scrollbar-thumb { background: rgba(56,189,248,0.5); border-radius: 99px; }
+  .select-text-ok { user-select: text; -webkit-user-select: text; }
+  .nameplate {
+    position: fixed; pointer-events: none; z-index: 15;
+    transform: translate(-50%, -100%);
+    white-space: nowrap; text-align: center;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.95);
+  }
+</style>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+
+<!-- Dynamic Floating Nameplates Layer -->
+<div id="nameplates-layer" class="fixed inset-0 pointer-events-none z-10 overflow-hidden"></div>
+
+<!-- Floating Damage Numbers Layer -->
+<div id="damage-layer" class="fixed inset-0 pointer-events-none z-40 overflow-hidden"></div>
+
+<!-- ================= START / CLASS SELECTION SCREEN ================= -->
+<div id="start-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gradient-to-b from-slate-950/90 via-indigo-950/80 to-slate-950/95">
+  <div class="glass rounded-3xl max-w-4xl w-full p-6 md:p-8 border-sky-400/40 max-h-[95vh] overflow-y-auto scrollable">
+    <div class="text-center mb-6">
+      <div class="inline-block px-3 py-1 rounded-full bg-sky-500/20 border border-sky-400/40 text-sky-300 text-xs font-semibold tracking-widest uppercase mb-2">
+        March 21, 2017 • Chapter 31 • By Hampshire Coraline
+      </div>
+      <h1 class="font-fantasy text-4xl md:text-6xl font-extrabold bg-gradient-to-r from-sky-300 via-yellow-200 to-cyan-400 bg-clip-text text-transparent drop-shadow-lg">
+        THE MEGA BOOT MAN
+      </h1>
+      <p class="text-slate-300 text-sm md:text-base mt-2 max-w-2xl mx-auto">
+        Rise as <span class="text-sky-300 font-semibold">Megalon</span> in Omega Boot Village. Steal from the corrupt, wield the storm-iron <span class="text-yellow-300 font-semibold">Boot Sword</span>, defeat Feronico &amp; King Andara Park with the legendary <span class="text-emerald-300 font-semibold">Human Big Sock</span>, and save the poor!
+      </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <!-- Storm Robin -->
+      <button data-class="storm_robin" class="class-card text-left p-4 rounded-2xl border-2 border-sky-400 bg-sky-950/40 hover:bg-sky-900/50 transition cursor-pointer">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-fantasy text-lg font-bold text-sky-300">Storm Robin</span>
+          <span class="text-2xl">⚡</span>
+        </div>
+        <p class="text-xs text-slate-300 mb-3">Balanced hero of humility. High shockwave energy and reliable Boot Sword mastery.</p>
+        <div class="grid grid-cols-2 gap-1 text-xs">
+          <span class="text-emerald-300">HP: 140</span>
+          <span class="text-amber-300">ATK: 22</span>
+          <span class="text-sky-300">DEF: 10</span>
+          <span class="text-purple-300">SPD: 11</span>
+          <span class="text-cyan-300 col-span-2">Energy: 120</span>
+        </div>
+      </button>
+      <!-- Shadow Boot -->
+      <button data-class="shadow_boot" class="class-card text-left p-4 rounded-2xl border border-slate-700 bg-slate-900/50 hover:bg-indigo-950/50 transition cursor-pointer">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-fantasy text-lg font-bold text-purple-300">Shadow Boot</span>
+          <span class="text-2xl">🥾</span>
+        </div>
+        <p class="text-xs text-slate-300 mb-3">Swift vault robber. Blazing speed, critical Boot Sword strikes, and agile dodge.</p>
+        <div class="grid grid-cols-2 gap-1 text-xs">
+          <span class="text-emerald-300">HP: 115</span>
+          <span class="text-amber-300">ATK: 27</span>
+          <span class="text-sky-300">DEF: 7</span>
+          <span class="text-purple-300">SPD: 14</span>
+          <span class="text-cyan-300 col-span-2">Energy: 100</span>
+        </div>
+      </button>
+      <!-- Thunder Guardian -->
+      <button data-class="thunder_guardian" class="class-card text-left p-4 rounded-2xl border border-slate-700 bg-slate-900/50 hover:bg-amber-950/40 transition cursor-pointer">
+        <div class="flex items-center justify-between mb-2">
+          <span class="font-fantasy text-lg font-bold text-yellow-300">Thunder Guardian</span>
+          <span class="text-2xl">🛡️</span>
+        </div>
+        <p class="text-xs text-slate-300 mb-3">Iron-clad savior. Massive durability to endure Poisonous Swords and King's wrath.</p>
+        <div class="grid grid-cols-2 gap-1 text-xs">
+          <span class="text-emerald-300">HP: 185</span>
+          <span class="text-amber-300">ATK: 19</span>
+          <span class="text-sky-300">DEF: 16</span>
+          <span class="text-purple-300">SPD: 9</span>
+          <span class="text-cyan-300 col-span-2">Energy: 110</span>
+        </div>
+      </button>
+    </div>
+
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2 border-t border-slate-700/60">
+      <div class="text-xs text-slate-400 flex flex-wrap gap-2">
+        <span class="px-2 py-1 rounded bg-slate-800/80">WASD: Move</span>
+        <span class="px-2 py-1 rounded bg-slate-800/80">J / Click: Slash</span>
+        <span class="px-2 py-1 rounded bg-slate-800/80">K: Shockwave</span>
+        <span class="px-2 py-1 rounded bg-slate-800/80">F: Big Sock</span>
+        <span class="px-2 py-1 rounded bg-slate-800/80">E: Talk/Pickup</span>
+        <span class="px-2 py-1 rounded bg-slate-800/80">V: 1st/3rd View</span>
+      </div>
+      <button id="btn-start-game" class="btn-storm pulse-cyan px-8 py-3 rounded-2xl font-fantasy text-lg font-bold tracking-wider w-full sm:w-auto cursor-pointer">
+        BEGIN ADVENTURE
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MAIN HUD ================= -->
+<div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 p-3 md:p-4 flex flex-col justify-between">
+  <!-- Top Row -->
+  <div class="flex items-start justify-between gap-3">
+    <!-- Player Stats Card -->
+    <div class="glass rounded-2xl p-3 w-64 md:w-72 pointer-events-auto">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="flex items-center gap-2">
+          <div id="hud-lvl" class="w-8 h-8 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center font-bold text-sm border border-sky-300/60">1</div>
+          <div>
+            <div class="font-fantasy text-xs font-bold text-sky-300 leading-tight">MEGA BOOT MAN</div>
+            <div id="hud-class" class="text-[10px] text-slate-400">Storm Robin</div>
+          </div>
+        </div>
+        <div class="text-right">
+          <div class="text-xs font-bold text-yellow-300">🪙 <span id="hud-gold">0</span></div>
+          <div class="text-[10px] text-emerald-300">Karma: <span id="hud-karma">0</span></div>
+        </div>
+      </div>
+      <!-- HP Bar -->
+      <div class="mb-1.5">
+        <div class="flex justify-between text-[10px] mb-0.5"><span class="text-rose-300 font-semibold">HP</span><span id="hud-hp-text">140 / 140</span></div>
+        <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+          <div id="hud-hp-bar" class="bar-fill h-full bg-gradient-to-r from-rose-600 to-emerald-400" style="width:100%"></div>
+        </div>
+      </div>
+      <!-- Energy Bar -->
+      <div class="mb-1.5">
+        <div class="flex justify-between text-[10px] mb-0.5"><span class="text-sky-300 font-semibold">SHOCKWAVE</span><span id="hud-en-text">120 / 120</span></div>
+        <div class="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+          <div id="hud-en-bar" class="bar-fill h-full bg-gradient-to-r from-blue-600 to-cyan-300" style="width:100%"></div>
+        </div>
+      </div>
+      <!-- XP Bar -->
+      <div>
+        <div class="flex justify-between text-[10px] mb-0.5"><span class="text-yellow-300">XP</span><span id="hud-xp-text">0 / 100</span></div>
+        <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden">
+          <div id="hud-xp-bar" class="bar-fill h-full bg-yellow-400" style="width:0%"></div>
+        </div>
+      </div>
+      <div id="hud-status-tags" class="flex flex-wrap gap-1 mt-1.5"></div>
+    </div>
+
+    <!-- Center Top: Boss Bar (hidden unless fighting boss) -->
+    <div id="boss-hud" class="hidden glass-gold rounded-2xl px-4 py-2.5 w-full max-w-md pointer-events-auto">
+      <div class="flex items-center justify-between mb-1">
+        <span id="boss-name" class="font-fantasy text-sm font-bold text-rose-300">FERONICO</span>
+        <span id="boss-hp-text" class="text-xs text-yellow-200">300 / 300</span>
+      </div>
+      <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-rose-500/50">
+        <div id="boss-hp-bar" class="bar-fill h-full bg-gradient-to-r from-rose-700 via-red-500 to-amber-400" style="width:100%"></div>
+      </div>
+      <div id="boss-sub" class="text-[10px] text-center text-amber-200 mt-1"></div>
+    </div>
+
+    <!-- Right Top: Mini-map + Controls -->
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="glass rounded-2xl p-1.5">
+        <canvas id="minimap" width="136" height="136" class="rounded-xl block bg-slate-950"></canvas>
+      </div>
+      <div class="flex flex-wrap justify-end gap-1.5">
+        <button id="btn-cam" title="Toggle View (V)" class="glass px-2.5 py-1.5 rounded-xl text-xs hover:border-sky-400 cursor-pointer">🎥 3rd</button>
+        <button id="btn-mute" title="Mute Audio" class="glass px-2.5 py-1.5 rounded-xl text-xs hover:border-sky-400 cursor-pointer">🔊 On</button>
+        <button id="btn-inv" title="Inventory (I)" class="glass px-2.5 py-1.5 rounded-xl text-xs hover:border-sky-400 cursor-pointer">🎒 Inv</button>
+        <button id="btn-skill" title="Skill Tree (T)" class="glass px-2.5 py-1.5 rounded-xl text-xs hover:border-sky-400 cursor-pointer">⚡ Skill <span id="hud-sp-badge" class="hidden bg-yellow-400 text-slate-900 rounded-full px-1 font-bold">0</span></button>
+        <button id="btn-codex" title="Story & Map (M)" class="glass px-2.5 py-1.5 rounded-xl text-xs hover:border-sky-400 cursor-pointer">📜 Story</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Left Middle: Quest Tracker -->
+  <div class="flex items-start justify-between my-auto pointer-events-none">
+    <div class="glass rounded-2xl p-3 max-w-[230px] pointer-events-auto">
+      <div class="font-fantasy text-[11px] text-yellow-300 tracking-wider mb-1">ACTIVE QUEST</div>
+      <div id="quest-title" class="text-xs font-bold text-white mb-1">Ch. 1: Meet Calbino</div>
+      <div id="quest-desc" class="text-[11px] text-slate-300 leading-snug">Find Calbino near the Omega Boot Village entrance and press [E].</div>
+      <div id="sidequest-info" class="mt-2 pt-2 border-t border-slate-700/60 text-[10px] text-sky-300">
+        Side: Storm Iron Shards (0/3)
+      </div>
+    </div>
+  </div>
+
+  <!-- Center Interaction Prompt -->
+  <div class="flex flex-col items-center gap-2 mb-1">
+    <div id="interact-prompt" class="hidden glass-gold px-4 py-1.5 rounded-full text-xs font-bold text-yellow-200 pointer-events-auto cursor-pointer">
+      [E] Talk to Calbino
+    </div>
+    <div id="toast-msg" class="hidden glass px-4 py-1.5 rounded-full text-xs font-semibold text-sky-200 border-sky-400/50"></div>
+
+    <!-- Action Bar (Bottom Center) -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="act-slash" class="btn-storm px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">⚔️ Slash [J]</button>
+      <button id="act-shock" class="btn-storm px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">⚡ Shock [K]</button>
+      <button id="act-sock" class="hidden btn-gold px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer">🧦 Big Sock [F]</button>
+      <button id="act-heal" class="glass px-3 py-2 rounded-xl text-xs font-semibold border-emerald-500/40 text-emerald-300 cursor-pointer">🍞 Heal (<span id="hud-bread">3</span>)</button>
+      <button id="act-bat" class="glass px-3 py-2 rounded-xl text-xs font-semibold border-cyan-500/40 text-cyan-300 cursor-pointer">🔋 Energy (<span id="hud-bat">2</span>)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MOBILE TOUCH CONTROLS ================= -->
+<div id="mobile-controls" class="hidden fixed bottom-20 left-4 z-20 pointer-events-auto md:hidden">
+  <div class="grid grid-cols-3 gap-1.5 w-32">
+    <div></div>
+    <button data-key="KeyW" class="touch-btn glass rounded-xl h-10 flex items-center justify-center font-bold">▲</button>
+    <div></div>
+    <button data-key="KeyA" class="touch-btn glass rounded-xl h-10 flex items-center justify-center font-bold">◀</button>
+    <button data-key="KeyS" class="touch-btn glass rounded-xl h-10 flex items-center justify-center font-bold">▼</button>
+    <button data-key="KeyD" class="touch-btn glass rounded-xl h-10 flex items-center justify-center font-bold">▶</button>
+  </div>
+</div>
+
+<!-- ================= DIALOGUE BOX ================= -->
+<div id="dialogue-modal" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-40 w-[92%] max-w-2xl">
+  <div class="glass-gold rounded-2xl p-4 md:p-5">
+    <div class="flex items-center justify-between mb-1.5">
+      <div id="dlg-speaker" class="font-fantasy text-base font-bold text-yellow-300">Calbino</div>
+      <span id="dlg-role" class="text-[10px] px-2 py-0.5 rounded-full bg-yellow-500/20 text-yellow-200 border border-yellow-400/30">Poor Elder</span>
+    </div>
+    <p id="dlg-text" class="text-sm text-slate-100 leading-relaxed mb-3 select-text-ok">...</p>
+    <div id="dlg-actions" class="flex flex-wrap justify-end gap-2"></div>
+  </div>
+</div>
+
+<!-- ================= INVENTORY MODAL ================= -->
+<div id="inv-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75">
+  <div class="glass rounded-3xl max-w-2xl w-full p-5 md:p-6 max-h-[90vh] overflow-y-auto scrollable">
+    <div class="flex items-center justify-between mb-4">
+      <h2 class="font-fantasy text-2xl font-bold text-sky-300">Inventory &amp; Equipment</h2>
+      <button onclick="UI.closeModals()" class="glass px-3 py-1 rounded-xl text-sm hover:border-rose-400 cursor-pointer">✕</button>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+      <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-700/70">
+        <div class="text-xs font-bold text-yellow-300 mb-2 uppercase tracking-wider">Equipped Gear</div>
+        <div class="space-y-2 text-xs">
+          <div class="flex justify-between"><span>Weapon:</span><span class="text-sky-300 font-semibold">Sack of Boot Swords</span></div>
+          <div class="flex justify-between"><span>Boots:</span><span class="text-cyan-300 font-semibold">Iron of Legendary Storm</span></div>
+          <div class="flex justify-between"><span>Special Item:</span><span id="inv-sock-status" class="text-slate-400 font-semibold">Not Acquired</span></div>
+        </div>
+      </div>
+      <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-700/70">
+        <div class="text-xs font-bold text-emerald-300 mb-2 uppercase tracking-wider">Hero Stats</div>
+        <div id="inv-stats" class="grid grid-cols-2 gap-1.5 text-xs"></div>
+      </div>
+    </div>
+    <div class="bg-slate-900/70 rounded-2xl p-3 border border-slate-700/70 mb-4">
+      <div class="text-xs font-bold text-sky-300 mb-2 uppercase tracking-wider">Consumables &amp; Treasures</div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <button onclick="Game.useBread()" class="glass p-2.5 rounded-xl text-left hover:border-emerald-400 cursor-pointer">
+          <div class="font-bold text-emerald-300">🍞 Poverty Bread</div>
+          <div class="text-slate-400">Restores 65 HP</div>
+          <div class="text-yellow-300 mt-1">Owned: <span id="inv-bread">3</span></div>
+        </button>
+        <button onclick="Game.useBattery()" class="glass p-2.5 rounded-xl text-left hover:border-cyan-400 cursor-pointer">
+          <div class="font-bold text-cyan-300">🔋 Storm Battery</div>
+          <div class="text-slate-400">Restores 70 Energy</div>
+          <div class="text-yellow-300 mt-1">Owned: <span id="inv-bat">2</span></div>
+        </button>
+        <button onclick="Game.donateGold()" class="glass p-2.5 rounded-xl text-left hover:border-yellow-400 cursor-pointer">
+          <div class="font-bold text-yellow-300">🪙 Donate 50 Gold</div>
+          <div class="text-slate-400">+20 Karma &amp; Heal</div>
+          <div class="text-emerald-300 mt-1">Gold: <span id="inv-gold">0</span></div>
+        </button>
+      </div>
+    </div>
+    <div class="text-[11px] text-slate-400">Storm Iron Shards: <span id="inv-shards" class="text-sky-300 font-bold">0</span> / 3</div>
+  </div>
+</div>
+
+<!-- ================= SKILL TREE MODAL ================= -->
+<div id="skill-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75">
+  <div class="glass rounded-3xl max-w-2xl w-full p-5 md:p-6 max-h-[90vh] overflow-y-auto scrollable">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="font-fantasy text-2xl font-bold text-yellow-300">Skill Tree</h2>
+        <div class="text-xs text-slate-300">Available Skill Points: <span id="skill-points" class="text-yellow-300 font-bold">1</span></div>
+      </div>
+      <button onclick="UI.closeModals()" class="glass px-3 py-1 rounded-xl text-sm hover:border-rose-400 cursor-pointer">✕</button>
+    </div>
+    <div id="skill-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+  </div>
+</div>
+
+<!-- ================= STORY CODEX MODAL ================= -->
+<div id="codex-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80">
+  <div class="glass rounded-3xl max-w-3xl w-full p-5 md:p-6 max-h-[90vh] flex flex-col">
+    <div class="flex items-center justify-between mb-3">
+      <div>
+        <h2 class="font-fantasy text-2xl font-bold text-sky-300">Story Codex — The Mega Boot Man</h2>
+        <div class="text-xs text-yellow-300">March 21, 2017 • Chapter 31 • By: Hampshire Coraline</div>
+      </div>
+      <button onclick="UI.closeModals()" class="glass px-3 py-1 rounded-xl text-sm hover:border-rose-400 cursor-pointer">✕</button>
+    </div>
+    <div class="overflow-y-auto scrollable pr-2 space-y-4 text-sm text-slate-200 leading-relaxed select-text-ok">
+      <p class="text-sky-200 italic">This story is all about the good judgements wherein the pessimists in the specific country there is the rescuer named Mega Boot Man this means he is the robber that steals money to the bank and gave it to the poorest/ poverty persons to avoid the perish to those who needed help and his the one that he is the heroic it’s bad to steal like Mega Boot Man but the second hand he is only just giving the good judgement to provide shelter to those is needy to survive that’s why and this is only for the creations of Robin Hood Stories.</p>
+      <div>
+        <h3 class="font-fantasy text-yellow-300 font-bold">Chapter 1: Introduction Of Bad To Good Aspects For Megalon As Mega Boot Man</h3>
+        <p>Once upon a time in the Omega Boot Village there is the man named Megalon and when he is only the normal person he ever do is that he make himself to turns bad and be a good hero wherein the procedure he might taken first for a while in that excerpt/passage he wanna steal money to the band first but alas/sorrow only so that he wouldn’t criticize to every people to be treat him a bad person in his doing crimes but also the witnesses so the reason he steal money to the band perhaps in every help of people is the desire to have money to live and survive a longer life that’s only the one way represents the distinguished matters to Megalon when called on the second day as Mega Boot Man then. Precisely he knew himself he has the weapon also known as sack of boot swords so this boot swords he create is came only for the iron of legendary storm so that when the enemy try to handle the bootsword of Megalon the enemy felt paralyzed and later causes death because electric neurons spread already to the body that’s why. When Megalon is called already the Mega Boot Man he sees the people first when their on perish and poverty.</p>
+      </div>
+      <div>
+        <h3 class="font-fantasy text-yellow-300 font-bold">Chapter 2: Mega Boot Man And The Perish To Save Them From Harm</h3>
+        <p>As Megalon finished already his working skills he saw the elder man who is very poor in wealth named Calbino then said hey! Stranger what’s your name may I gonna asked you to help me Megalon turned already to Mega Boot Man and Mega Boot Man said to Calbino oh! Ok my name is Megalon and my real name is already Mega Boot Man because I’m the savior and to be with your deputy the cost for my experience is to steal and give money to the people whenever is bad to steal but in conscience for helping is only good to make you survive Calbino the poorest one. Calbino said Ah! Ok may you steal anything to the bank of Espiya Esperanza Band so that I can’t be poor anymore and then I’ll live continuously without grief and hunger. Mega Boot Man said to Calbino Yes! As you wish, understandable when the witnesses portray Mega Boot Man saw the bank of Espiya Esperanza wherein the money of the people he stolen it already but later happened there is the obsolete man named Feronico the greedy and bad man who steal the money but no help of the people to survive the life.</p>
+      </div>
+      <div>
+        <h3 class="font-fantasy text-yellow-300 font-bold">Chapter 3: To Seek The Revenge And Welfare To Feronico’s Riot Judgement To Mega Boot Man</h3>
+        <p>As when they’re already face each other by Feronico and Mega Boot Man, Feronico said Wahahaha! How is this life worth having even if I stole crime I can live forever even the innocent people that’s day for being lose my greed helps me to abound and criticize them to death. Mega Boot Man said, what the hell hey! You what’s your evil name, Feronico said to Mega Boot Man, my name is Feronico the one who hesitate to have much wealth than poorest state. Mega Boot Man said to Feronico what’s haste all about don’t you wanna know if you do it for crimes that leads to politics the costs for this is shorten live worth-having. Feronico said, Denial!!! You I dare you! I wanna kill your humility even you’re a hero. When they start the fight the only thing that Mega Boot Man do is he having the BoostSword to shockwave Feronico to death but fatally Feronico having no fear with that Bootsword Feronico said what the hell! You going to do about Mega Boot Man you going to kill me fine I have my sword also named Poisonous sword this is too insensitive wherein the veins in your blood can be contaminated so you can’t live longer the price I gave to you is melt you into acids. Mega Boot Man said, No!!! They start already the fight when Mega Boot Man and with his BootSword he fight to Feronico, Feronico said I carry the poisonous sword so that when I stab you the poison can fill out insensitive substances hahah. Mega Boot Man said, it’s not yet the end I can defeat even I’m weak as Mega Boot Man is more on wisdom he defeat purely Feronico with the shocking waves of bootsword then he steal the bank for Feronico’s Espiya Esperanza and gave it to the poorest person named Calbino.</p>
+      </div>
+      <div>
+        <h3 class="font-fantasy text-yellow-300 font-bold">Chapter 4: Generosity Of Mega Boot Man To Calbino</h3>
+        <p>As Mega Boot Man finished helping to Calbino, Calbino said to Mega Boot Man thanks for your help indeed your going to fulfill the goodness in humility when your stealing your still the good person just for helping the poor for wealth thank yah then see yah soon when Mega Boot Man said goodbye to Calbino for surviving the life.</p>
+      </div>
+      <div>
+        <h3 class="font-fantasy text-yellow-300 font-bold">Chapter 5: Surveillance, Stagnation for Graft And Corruption Of Mega Boot Man To King Andara Park Through Disposition Arguments</h3>
+        <p>Mega Boot Man also encounter the next enemy namely King Andara Park he is most boastful and selfish person who frightened people the most of his judgement his inevitable too in his killing squad to kill people who is having wealth then he steal with no reason his too greedy and bad for pride when Mega Boot Man face to King Andara Park, King Andara Park said hey! You the stealing goodness in society and I’m the wicked abnormality I’m just the evil desire person to survive with the use of killing I can steal whatever I want being greed can determined and measure my whole life longer wahahaha!!! Evil is better than good. Mega Boot Man said No! Your not your such the commission to heresy so that’s why many people corrupted because of you! You the one who is treason, you the one prevail no gain for guarantee to help people you know, King Andara Park you will be lose in the end of that day because of your stubbornness in humility precisely negative criticisms is unstable to survive if over and over use wealth as bad of pride then on last envy goes by to steal in yours also that’s the karma to you. King Andara Park said Hmm! Such the fantasy I can betray you as the foolish steal because whether you steal but became good is bad also.,,, so you can’t understand me hahaha!!! Mega Boot Man said No!!! If only I going to persuade my own self if whether I steal still there’s peace inside me practically no abuse but to survive people only for poor, then you can’t survive if your image is full of sarcasm you steal but without use for help the cost of greed is savage where the mannerisms you do is when you do it over and over it’s getting worser that you realized in future almost you steal can be lost if you don’t wanted to trust me. King Andara Park silence! Such an illegitimate perception only if people dies no one can steal my own wealth this is not the day can cease me. Mega Boot Man said but it’s your end.</p>
+      </div>
+      <div>
+        <h3 class="font-fantasy text-yellow-300 font-bold">Chapter 6: The Ending Persecution For Wealth Of King Andara Park Who Killed By Mega Boot Man</h3>
+        <p>When they started that fight Mega Boot Man do is he having a boot sword for shockwave and King Andara Park has a legendary sword wherein this is the ultimate death to Mega Boot Man. Mega Boot Man do is that to chase the legendary sword for King Andara Park but he wouldn’t because King Andara Park is most powerful in act of skills in fight then Mega Boot Man find the big socks where in it is an equal size to big human socks then when Mega Boot Man is hiding to find that big socks King Andara Park didn’t know where Mega Boot Man is hiding later on as Mega Boot Man find the way for the big socks he stole it to the sock market named “Human Big Sock” ever this is now the histories for “The Mega Boot Man” evolved when King Andara Park never caught Mega Boot Man is hiding from Mega Boot Man caught King Andara Park to wear deliberately wear the big sock wherein King Andara Park must be suffocated and died with the lost of breathing and Mega Boot Man stab it by his own bootsword with electrical shockwave injury so it’s the end because of greed of King Andara Park he must learn the lesson where too much corruption can be eager to death as punishment. As to be the existence of Mega Boot Man where Mega the prefix word means is to become the legendary and suffix word Boot Man means is to steal to help the poor in wealth to survive in life worth-having so that’s the story of the “Mega Boot Man” who become the hero ones and for all sake of poor in political wealth must avoid.</p>
+      </div>
+      <div class="p-3 rounded-2xl bg-yellow-500/10 border border-yellow-400/30">
+        <h3 class="font-fantasy text-yellow-300 font-bold">Moral Lesson</h3>
+        <p>Be eagerness in worth even if you steal don’t lose humility to save people because that thing can saves you also as long as the summary of the Mega Boot Man wherein Mega Boot Man justify if you steal much better for it to have shared the blessing for generosity to few and many people poor and lost hope and corruption some of the positive karmas may reflect if you steal you can return it back on past and to future but when you steal and discourage it for only use of wealth some piracies may affect leads to despair someday that’s the real meaning why this story is called “The Mega Boot Man” where the man who steal but on the last he’s too humble in generosity to save people in poor, needy and for graft and corruption.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= VICTORY / GAME OVER MODAL ================= -->
+<div id="end-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85">
+  <div class="glass-gold rounded-3xl max-w-lg w-full p-6 text-center">
+    <h2 id="end-title" class="font-fantasy text-3xl font-extrabold text-yellow-300 mb-2">VICTORY!</h2>
+    <p id="end-desc" class="text-sm text-slate-200 mb-5"></p>
+    <div class="flex justify-center gap-3">
+      <button onclick="UI.openModal('codex-modal')" class="glass px-4 py-2 rounded-xl text-sm cursor-pointer">Read Full Story</button>
+      <button onclick="location.reload()" class="btn-storm px-6 py-2 rounded-xl text-sm font-bold cursor-pointer">Play Again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================================
+// AUDIO & AI VOICE ENGINE (Web Audio API + Web Speech API)
+// ============================================================================
+const AudioEngine = {
+  ctx: null,
+  muted: false,
+  musicTimer: null,
+  step: 0,
+  init() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+    this.startMusic();
+  },
+  toggleMute() {
+    this.muted = !this.muted;
+    if (this.muted && window.speechSynthesis) window.speechSynthesis.cancel();
+    document.getElementById('btn-mute').textContent = this.muted ? '🔇 Off' : '🔊 On';
+  },
+  tone(freq, type, dur, vol = 0.08, slide = 0) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, now);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), now + dur);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    o.connect(g);
+    g.connect(this.ctx.destination);
+    o.start(now);
+    o.stop(now + dur);
+  },
+  sfxSword() { this.tone(240, 'sawtooth', 0.14, 0.09, -150); this.tone(520, 'triangle', 0.08, 0.06, -300); },
+  sfxShock() {
+    this.tone(180, 'sawtooth', 0.35, 0.12, 420);
+    setTimeout(() => this.tone(880, 'square', 0.25, 0.07, -600), 60);
+  },
+  sfxPoison() { this.tone(320, 'sawtooth', 0.28, 0.06, -120); },
+  sfxGold() { this.tone(880, 'sine', 0.1, 0.08); setTimeout(() => this.tone(1320, 'sine', 0.18, 0.08), 70); },
+  sfxSock() { this.tone(140, 'triangle', 0.35, 0.12, 220); },
+  sfxHit() { this.tone(110, 'square', 0.1, 0.1, -60); },
+  sfxJump() { this.tone(180, 'sine', 0.15, 0.06, 200); },
+  sfxLevelUp() {
+    [440, 554, 659, 880].forEach((f, i) => setTimeout(() => this.tone(f, 'triangle', 0.22, 0.09), i * 90));
+  },
+  startMusic() {
+    if (this.musicTimer) return;
+    const bass = [110, 110, 130.8, 110, 146.8, 130.8, 98, 110];
+    this.musicTimer = setInterval(() => {
+      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      const f = bass[this.step % bass.length];
+      this.tone(f, 'triangle', 0.38, 0.03);
+      if (this.step % 2 === 0) this.tone(f * 2, 'sine', 0.18, 0.015);
+      this.step++;
+    }, 480);
+  }
+};
+
+const VoiceEngine = {
+  voices: [],
+  init() {
+    if (!('speechSynthesis' in window)) return;
+    const load = () => { this.voices = window.speechSynthesis.getVoices(); };
+    load();
+    window.speechSynthesis.onvoiceschanged = load;
+  },
+  speak(text, persona = 'hero') {
+    if (AudioEngine.muted || !('speechSynthesis' in window)) return;
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const asianLangs = ['en-PH', 'en-SG', 'en-IN', 'en-HK', 'ja', 'zh', 'ko'];
+      const asianVoice = this.voices.find(v => asianLangs.some(l => v.lang.toLowerCase().includes(l.toLowerCase())));
+      const deepVoice = this.voices.find(v => /male|david|daniel|alex|george|google uk english male/i.test(v.name));
+      if (persona === 'doom') {
+        // Dr. Doom booming villain style for Feronico & King Andara Park
+        if (deepVoice) u.voice = deepVoice;
+        u.pitch = 0.45;
+        u.rate = 0.85;
+        u.volume = 1.0;
+      } else if (persona === 'elder') {
+        if (asianVoice) u.voice = asianVoice;
+        u.pitch = 0.85;
+        u.rate = 0.88;
+        u.volume = 0.95;
+      } else {
+        // Mega Boot Man (heroic Asian-accented / clear dramatic fallback)
+        if (asianVoice) u.voice = asianVoice;
+        u.pitch = 0.95;
+        u.rate = 0.98;
+        u.volume = 0.95;
+      }
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+};
+
+// ============================================================================
+// UI CONTROLLER
+// ============================================================================
+const UI = {
+  selectedClass: 'storm_robin',
+  openModal(id) {
+    this.closeModals();
+    document.getElementById(id).classList.remove('hidden');
+    if (id === 'inv-modal') this.renderInventory();
+    if (id === 'skill-modal') this.renderSkills();
+  },
+  closeModals() {
+    ['inv-modal', 'skill-modal', 'codex-modal'].forEach(id => {
+      document.getElementById(id).classList.add('hidden');
+    });
+  },
+  showToast(msg) {
+    const el = document.getElementById('toast-msg');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+  },
+  showDialogue(speaker, role, text, persona, buttons = []) {
+    document.getElementById('dlg-speaker').textContent = speaker;
+    document.getElementById('dlg-role').textContent = role;
+    document.getElementById('dlg-text').textContent = text;
+    const act = document.getElementById('dlg-actions');
+    act.innerHTML = '';
+    if (!buttons.length) buttons = [{ label: 'Continue', onClick: () => this.hideDialogue() }];
+    buttons.forEach(b => {
+      const btn = document.createElement('button');
+      btn.className = b.gold ? 'btn-gold px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer' : 'btn-storm px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer';
+      btn.textContent = b.label;
+      btn.onclick = () => { this.hideDialogue(); if (b.onClick) b.onClick(); };
+      act.appendChild(btn);
+    });
+    document.getElementById('dialogue-modal').classList.remove('hidden');
+    VoiceEngine.speak(text, persona);
+  },
+  hideDialogue() {
+    document.getElementById('dialogue-modal').classList.add('hidden');
+  },
+  floatDamage(worldPos, text, color = '#facc15') {
+    if (!Game.camera) return;
+    const v = worldPos.clone();
+    v.y += 2.2;
+    v.project(Game.camera);
+    if (v.z > 1) return;
+    const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+    const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+    const el = document.createElement('div');
+    el.className = 'dmg-float text-lg';
+    el.style.left = `${x}px`;
+    el.style.top = `${y}px`;
+    el.style.color = color;
+    el.textContent = text;
+    document.getElementById('damage-layer').appendChild(el);
+    setTimeout(() => el.remove(), 1000);
+  },
+  updateHUD() {
+    const p = Game.player;
+    document.getElementById('hud-lvl').textContent = p.level;
+    document.getElementById('hud-class').textContent = p.className;
+    document.getElementById('hud-gold').textContent = p.gold;
+    document.getElementById('hud-karma').textContent = p.karma;
+    document.getElementById('hud-hp-text').textContent = `${Math.ceil(p.hp)} / ${p.maxHp}`;
+    document.getElementById('hud-hp-bar').style.width = `${Math.max(0, (p.hp / p.maxHp) * 100)}%`;
+    document.getElementById('hud-en-text').textContent = `${Math.ceil(p.energy)} / ${p.maxEnergy}`;
+    document.getElementById('hud-en-bar').style.width = `${Math.max(0, (p.energy / p.maxEnergy) * 100)}%`;
+    document.getElementById('hud-xp-text').textContent = `${p.xp} / ${p.nextXp}`;
+    document.getElementById('hud-xp-bar').style.width = `${Math.min(100, (p.xp / p.nextXp) * 100)}%`;
+    document.getElementById('hud-bread').textContent = p.bread;
+    document.getElementById('hud-bat').textContent = p.batteries;
+    const spBadge = document.getElementById('hud-sp-badge');
+    if (p.skillPoints > 0) { spBadge.textContent = p.skillPoints; spBadge.classList.remove('hidden'); }
+    else spBadge.classList.add('hidden');
+    document.getElementById('act-sock').classList.toggle('hidden', !p.hasBigSock);
+
+    const tags = document.getElementById('hud-status-tags');
+    tags.innerHTML = '';
+    if (p.poisonTimer > 0) {
+      tags.innerHTML += `<span class="text-[10px] px-1.5 py-0.5 rounded bg-green-900/80 text-green-300 border border-green-500/40">☠ Poison ${p.poisonTimer.toFixed(1)}s</span>`;
+    }
+    if (p.hasBigSock) {
+      tags.innerHTML += `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-900/80 text-yellow-300 border border-yellow-500/40">🧦 Big Sock Ready</span>`;
+    }
+
+    const q = Game.quests[Game.questStep];
+    if (q) {
+      document.getElementById('quest-title').textContent = q.title;
+      document.getElementById('quest-desc').textContent = q.desc;
+    }
+    document.getElementById('sidequest-info').textContent = `Side: Storm Iron Shards (${p.shards}/3)`;
+  },
+  renderInventory() {
+    const p = Game.player;
+    document.getElementById('inv-sock-status').textContent = p.hasBigSock ? 'Human Big Sock (Equipped!)' : 'Not Acquired';
+    document.getElementById('inv-sock-status').className = p.hasBigSock ? 'text-yellow-300 font-bold' : 'text-slate-400';
+    document.getElementById('inv-bread').textContent = p.bread;
+    document.getElementById('inv-bat').textContent = p.batteries;
+    document.getElementById('inv-gold').textContent = p.gold;
+    document.getElementById('inv-shards').textContent = p.shards;
+    document.getElementById('inv-stats').innerHTML = `
+      <div>ATK: <span class="text-amber-300 font-bold">${p.atk}</span></div>
+      <div>DEF: <span class="text-sky-300 font-bold">${p.def}</span></div>
+      <div>SPD: <span class="text-purple-300 font-bold">${p.spd.toFixed(1)}</span></div>
+      <div>LVL: <span class="text-yellow-300 font-bold">${p.level}</span></div>
+      <div>KARMA: <span class="text-emerald-300 font-bold">${p.karma}</span></div>
+      <div>SHOCK: <span class="text-cyan-300 font-bold">${36 + p.skills.shock * 14}</span></div>
+    `;
+  },
+  renderSkills() {
+    const p = Game.player;
+    document.getElementById('skill-points').textContent = p.skillPoints;
+    const defs = [
+      { key: 'shock', name: 'Electric Neuron Overload', desc: '+14 Shockwave DMG & longer paralyze', icon: '⚡' },
+      { key: 'iron', name: 'Iron of Legendary Storm', desc: '+6 Base Boot Sword Attack', icon: '⚔️' },
+      { key: 'humility', name: 'Humility of Megalon', desc: '+25 Max HP & stronger donation heal', icon: '❤️' },
+      { key: 'stride', name: 'Swift Boot Stride', desc: '+1.6 Movement Speed', icon: '🥾' }
+    ];
+    const list = document.getElementById('skill-list');
+    list.innerHTML = '';
+    defs.forEach(d => {
+      const lvl = p.skills[d.key];
+      const card = document.createElement('div');
+      card.className = 'bg-slate-900/75 rounded-2xl p-3 border border-slate-700 flex items-center justify-between gap-2';
+      card.innerHTML = `
+        <div>
+          <div class="font-bold text-sm text-sky-300">${d.icon} ${d.name} <span class="text-yellow-300">(Lv.${lvl})</span></div>
+          <div class="text-xs text-slate-400">${d.desc}</div>
+        </div>
+        <button ${p.skillPoints > 0 ? '' : 'disabled'} class="btn-storm px-3 py-1.5 rounded-xl text-xs font-bold ${p.skillPoints > 0 ? 'cursor-pointer' : 'opacity-40 cursor-not-allowed'}">+1</button>
+      `;
+      card.querySelector('button').onclick = () => Game.upgradeSkill(d.key);
+      list.appendChild(card);
+    });
+  }
+};
+
+// ============================================================================
+// MAIN GAME ENGINE
+// ============================================================================
+const CLASSES = {
+  storm_robin: { name: 'Storm Robin', hp: 140, atk: 22, def: 10, spd: 11, energy: 120 },
+  shadow_boot: { name: 'Shadow Boot', hp: 115, atk: 27, def: 7, spd: 14, energy: 100 },
+  thunder_guardian: { name: 'Thunder Guardian', hp: 185, atk: 19, def: 16, spd: 9, energy: 110 }
+};
+
+const Game = {
+  running: false,
+  scene: null, camera: null, renderer: null,
+  clock: new THREE.Clock(),
+  keys: {},
+  camYaw: 0,
+  firstPerson: false,
+  dragging: false, lastMouseX: 0,
+  playerMesh: null, swordGroup: null,
+  shockwaves: [], slashArcs: [], particles: null,
+  enemies: [], npcs: [], shards: [],
+  bankVault: null, bigSockPickup: null,
+  questStep: 0,
+  quests: [
+    { title: 'Ch. 1: Meet Calbino', desc: 'Find Calbino in Omega Boot Village and press [E].' },
+    { title: 'Ch. 2: Espiya Esperanza Bank', desc: 'Head East to the Bank, defeat the guards, and steal the gold vault [E].' },
+    { title: 'Ch. 3: Defeat Feronico', desc: 'Defeat Feronico and his Poisonous Sword outside the Bank!' },
+    { title: 'Ch. 4: Generosity to Calbino', desc: 'Return to Calbino in Omega Boot Village and deliver the gold [E].' },
+    { title: 'Ch. 5: Human Big Sock Market', desc: 'Go South to the "Human Big Sock" Market and steal the giant Big Sock [E].' },
+    { title: 'Ch. 6: King Andara Park', desc: 'Enter the North Fortress, trap the King with [F] Big Sock, then Shockwave [K]!' }
+  ],
+  player: {
+    className: 'Storm Robin',
+    level: 1, xp: 0, nextXp: 100, skillPoints: 1,
+    hp: 140, maxHp: 140, energy: 120, maxEnergy: 120,
+    atk: 22, def: 10, spd: 11,
+    gold: 0, karma: 0, shards: 0,
+    bread: 3, batteries: 2,
+    hasBigSock: false,
+    yVel: 0, grounded: true,
+    attackCd: 0, shockCd: 0, swingTimer: 0, poisonTimer: 0,
+    skills: { shock: 0, iron: 0, humility: 0, stride: 0 }
+  },
+
+  start(classKey) {
+    AudioEngine.init();
+    VoiceEngine.init();
+    const c = CLASSES[classKey] || CLASSES.storm_robin;
+    Object.assign(this.player, {
+      className: c.name, hp: c.hp, maxHp: c.hp, atk: c.atk, def: c.def, spd: c.spd,
+      energy: c.energy, maxEnergy: c.energy
+    });
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('hud').classList.remove('hidden');
+    if (window.innerWidth < 768) document.getElementById('mobile-controls').classList.remove('hidden');
+
+    this.initScene();
+    this.buildWorld();
+    this.buildPlayer();
+    this.spawnEntities();
+    this.bindEvents();
+    this.running = true;
+    UI.updateHUD();
+    UI.showToast('Welcome to Omega Boot Village, Mega Boot Man!');
+    VoiceEngine.speak('I am Megalon, now called the Mega Boot Man. Let us save the poor of Omega Boot Village.', 'hero');
+    this.animate();
+  },
+
+  initScene() {
+    const canvas = document.getElementById('game-canvas');
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x0c1426);
+    this.scene.fog = new THREE.FogExp2(0x0c1426, 0.011);
+
+    this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 220);
+
+    // Atmospheric lighting
+    const hemi = new THREE.HemisphereLight(0x7dd3fc, 0x1e293b, 0.85);
+    this.scene.add(hemi);
+    const dir = new THREE.DirectionalLight(0xe0f2fe, 1.15);
+    dir.position.set(35, 55, 25);
+    dir.castShadow = true;
+    dir.shadow.mapSize.set(1024, 1024);
+    this.scene.add(dir);
+
+    // Electric storm spark particles
+    const pGeo = new THREE.BufferGeometry();
+    const pCount = 260;
+    const pos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      pos[i * 3] = (Math.random() - 0.5) * 140;
+      pos[i * 3 + 1] = Math.random() * 28 + 1;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * 140;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.35, transparent: true, opacity: 0.75 });
+    this.particles = new THREE.Points(pGeo, pMat);
+    this.scene.add(this.particles);
+  },
+
+  addBox(w, h, d, color, x, y, z, shadow = true) {
+    const m = new THREE.Mesh(
+      new THREE.BoxGeometry(w, h, d),
+      new THREE.MeshStandardMaterial({ color, roughness: 0.75 })
+    );
+    m.position.set(x, y, z);
+    m.castShadow = shadow;
+    m.receiveShadow = true;
+    this.scene.add(m);
+    return m;
+  },
+
+  buildWorld() {
+    // Ground
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 180),
+      new THREE.MeshStandardMaterial({ color: 0x16261d, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    this.scene.add(ground);
+
+    // Stone crossroad paths
+    const pathMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.9 });
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(90, 6), pathMat);
+    p1.rotation.x = -Math.PI / 2; p1.position.set(10, 0.04, 0);
+    this.scene.add(p1);
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(6, 95), pathMat);
+    p2.rotation.x = -Math.PI / 2; p2.position.set(0, 0.04, -5);
+    this.scene.add(p2);
+
+    // ---- OMEGA BOOT VILLAGE (Center-West) ----
+    const houseCoords = [[-12, -10], [-14, 10], [-22, 0], [8, 12]];
+    houseCoords.forEach(([x, z]) => {
+      this.addBox(6, 4.2, 5.5, 0x475569, x, 2.1, z);
+      const roof = new THREE.Mesh(
+        new THREE.ConeGeometry(4.8, 3.2, 4),
+        new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.8 })
+      );
+      roof.position.set(x, 5.8, z); roof.rotation.y = Math.PI / 4; roof.castShadow = true;
+      this.scene.add(roof);
+      // Warm window
+      const win = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.2), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+      win.position.set(x, 2.4, z + 2.8);
+      this.scene.add(win);
+    });
+
+    // Trees
+    [[-8, 16], [-18, -16], [12, -14], [-26, 12], [20, 14], [18, -22], [-15, -28], [26, -34]].forEach(([x, z]) => {
+      this.addBox(0.8, 3.5, 0.8, 0x5c3a21, x, 1.75, z);
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(2.6, 5.5, 6),
+        new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.85 })
+      );
+      crown.position.set(x, 5.2, z); crown.castShadow = true;
+      this.scene.add(crown);
+    });
+
+    // Lanterns
+    [[0, 6], [14, 0], [0, -16], [0, 18]].forEach(([x, z]) => {
+      this.addBox(0.25, 4, 0.25, 0x1e293b, x, 2, z);
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      bulb.position.set(x, 4.1, z);
+      this.scene.add(bulb);
+      const pl = new THREE.PointLight(0x38bdf8, 1.2, 16);
+      pl.position.set(x, 4.1, z);
+      this.scene.add(pl);
+    });
+
+    // ---- ESPIYA ESPERANZA BANK (East: x=36, z=0) ----
+    this.addBox(14, 9, 12, 0x1e293b, 36, 4.5, 0);
+    this.addBox(15, 1.4, 13, 0xfacc15, 36, 9.5, 0);
+    for (let i = -2; i <= 2; i += 2) {
+      this.addBox(1.1, 8, 1.1, 0x94a3b8, 28.8, 4, i * 2.2);
+    }
+    this.bankVault = new THREE.Mesh(
+      new THREE.BoxGeometry(2.5, 3, 2.5),
+      new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0xca8a04, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.2 })
+    );
+    this.bankVault.position.set(27, 1.5, 0);
+    this.scene.add(this.bankVault);
+    const goldLight = new THREE.PointLight(0xfacc15, 2, 18);
+    goldLight.position.set(27, 3.5, 0);
+    this.scene.add(goldLight);
+
+    // ---- "HUMAN BIG SOCK" MARKET (South: x=0, z=28) ----
+    this.addBox(10, 0.5, 7, 0x78350f, 0, 0.25, 28);
+    this.addBox(0.5, 4.5, 0.5, 0x451a03, -4.5, 2.25, 25);
+    this.addBox(0.5, 4.5, 0.5, 0x451a03, 4.5, 2.25, 25);
+    this.addBox(0.5, 4.5, 0.5, 0x451a03, -4.5, 2.25, 31);
+    this.addBox(0.5, 4.5, 0.5, 0x451a03, 4.5, 2.25, 31);
+    this.addBox(10.5, 0.8, 7.5, 0xe11d48, 0, 4.7, 28);
+    // Giant collectible Human Big Sock
+    this.bigSockPickup = new THREE.Group();
+    const sockLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.85, 2.6, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x38bdf8, emissiveIntensity: 0.35 }));
+    const sockFoot = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.1, 2.6), new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.5 }));
+    sockFoot.position.set(0, -1.2, 0.8);
+    this.bigSockPickup.add(sockLeg, sockFoot);
+    this.bigSockPickup.position.set(0, 2.8, 28);
+    this.scene.add(this.bigSockPickup);
+
+    // ---- ROYAL FORTRESS / ARENA (North: x=0, z=-40) ----
+    this.addBox(30, 1.0, 24, 0x1e1b4b, 0, 0.5, -40, false);
+    this.addBox(30, 7, 2, 0x312e81, 0, 3.5, -52);
+    this.addBox(2, 7, 24, 0x312e81, -15, 3.5, -40);
+    this.addBox(2, 7, 24, 0x312e81, 15, 3.5, -40);
+    // Crimson throne
+    this.addBox(3, 4.5, 2, 0x9f1239, 0, 2.8, -48);
+    const bossLight = new THREE.PointLight(0xf43f5e, 2.2, 26);
+    bossLight.position.set(0, 8, -40);
+    this.scene.add(bossLight);
+  },
+
+  buildPlayer() {
+    const g = new THREE.Group();
+    // Boots (Storm Iron Boots)
+    const bootMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.5, metalness: 0.7 });
+    const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.65), bootMat);
+    bootL.position.set(-0.28, 0.35, 0.08);
+    const bootR = bootL.clone(); bootR.position.x = 0.28;
+    // Torso
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.2, 0.55), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+    body.position.y = 1.3; body.castShadow = true;
+    // Cape
+    const cape = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.4, 0.12), new THREE.MeshStandardMaterial({ color: 0x2563eb }));
+    cape.position.set(0, 1.25, -0.34); cape.rotation.x = 0.2;
+    // Head & glowing visor
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 0.65), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
+    head.position.y = 2.25;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.18, 0.2), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    visor.position.set(0, 2.28, 0.28);
+    // Boot Sword
+    const sg = new THREE.Group();
+    sg.position.set(0.65, 1.4, 0.25);
+    const blade = new THREE.Mesh(
+      new THREE.BoxGeometry(0.16, 2.1, 0.28),
+      new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0ea5e9, emissiveIntensity: 0.85, metalness: 0.9 })
+    );
+    blade.position.y = 0.9;
+    sg.add(blade);
+    this.swordGroup = sg;
+
+    g.add(bootL, bootR, body, cape, head, visor, sg);
+    g.position.set(0, 0, 8);
+    this.scene.add(g);
+    this.playerMesh = g;
+  },
+
+  makeCharacter(color, scale = 1, crown = false) {
+    const g = new THREE.Group();
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.95 * scale, 1.3 * scale, 0.55 * scale), new THREE.MeshStandardMaterial({ color }));
+    torso.position.y = 1.15 * scale; torso.castShadow = true;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.6 * scale, 0.6 * scale, 0.6 * scale), new THREE.MeshStandardMaterial({ color: 0xfcd34d }));
+    head.position.y = 2.1 * scale;
+    g.add(torso, head);
+    if (crown) {
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.42 * scale, 0.38 * scale, 0.35 * scale, 6), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+      c.position.y = 2.55 * scale;
+      g.add(c);
+    }
+    return g;
+  },
+
+  spawnEntities() {
+    // NPCs
+    const calbinoMesh = this.makeCharacter(0x64748b, 0.95);
+    calbinoMesh.position.set(-4, 0, 3);
+    this.scene.add(calbinoMesh);
+    this.npcs.push({ id: 'calbino', name: 'Calbino (Poor Elder)', mesh: calbinoMesh, color: '#fde047' });
+
+    const vendorMesh = this.makeCharacter(0xe11d48, 1.0);
+    vendorMesh.position.set(5, 0, 26);
+    this.scene.add(vendorMesh);
+    this.npcs.push({ id: 'vendor', name: 'Sock Market Vendor', mesh: vendorMesh, color: '#38bdf8' });
+
+    // Storm Iron Shards (Side Quest)
+    [[-16, 4], [12, -10], [10, 18]].forEach(([x, z]) => {
+      const m = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.55),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0ea5e9, emissiveIntensity: 0.9 })
+      );
+      m.position.set(x, 1.1, z);
+      this.scene.add(m);
+      this.shards.push({ mesh: m, collected: false });
+    });
+
+    // Killing Squad Guards
+    [[22, -4], [22, 4], [-5, -28], [5, -28]].forEach(([x, z], i) => {
+      const m = this.makeCharacter(0x475569, 1.0);
+      m.position.set(x, 0, z);
+      this.scene.add(m);
+      this.enemies.push({
+        id: `guard_${i}`, name: 'Killing Squad Guard', type: 'guard',
+        mesh: m, hp: 70, maxHp: 70, atk: 12, spd: 3.4, home: new THREE.Vector3(x, 0, z),
+        cd: 0, paralyze: 0, dead: false, xp: 45, gold: 30
+      });
+    });
+
+    // Boss 1: Feronico
+    const fMesh = this.makeCharacter(0x15803d, 1.25);
+    const pSword = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.3, 0.28), new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+    pSword.position.set(0.85, 1.8, 0.2);
+    fMesh.add(pSword);
+    fMesh.position.set(20, 0, 0);
+    this.scene.add(fMesh);
+    this.enemies.push({
+      id: 'feronico', name: 'Feronico (Poisonous Sword)', type: 'feronico',
+      mesh: fMesh, hp: 280, maxHp: 280, atk: 18, spd: 4.1, home: new THREE.Vector3(20, 0, 0),
+      cd: 0, paralyze: 0, dead: false, xp: 160, gold: 120, aggroed: false
+    });
+
+    // Boss 2: King Andara Park
+    const kMesh = this.makeCharacter(0x9f1239, 1.45, true);
+    const lSword = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 0.3), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+    lSword.position.set(1.0, 2.1, 0.2);
+    kMesh.add(lSword);
+    kMesh.position.set(0, 0, -41);
+    this.scene.add(kMesh);
+    this.enemies.push({
+      id: 'king', name: 'King Andara Park', type: 'king',
+      mesh: kMesh, hp: 460, maxHp: 460, atk: 24, spd: 4.4, home: new THREE.Vector3(0, 0, -41),
+      cd: 0, paralyze: 0, dead: false, xp: 400, gold: 300, aggroed: false, socked: false
+    });
+  },
+
+  bindEvents() {
+    window.addEventListener('resize', () => {
+      this.camera.aspect = window.innerWidth / window.innerHeight;
+      this.camera.updateProjectionMatrix();
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    window.addEventListener('keydown', e => {
+      this.keys[e.code] = true;
+      if (e.code === 'KeyV') this.toggleCamera();
+      if (e.code === 'KeyJ') this.attackSlash();
+      if (e.code === 'KeyK') this.attackShockwave();
+      if (e.code === 'KeyF') this.useBigSock();
+      if (e.code === 'KeyE') this.interact();
+      if (e.code === 'KeyI') UI.openModal('inv-modal');
+      if (e.code === 'KeyT') UI.openModal('skill-modal');
+      if (e.code === 'KeyM') UI.openModal('codex-modal');
+      if (e.code === 'Escape') { UI.closeModals(); UI.hideDialogue(); }
+    });
+    window.addEventListener('keyup', e => { this.keys[e.code] = false; });
+
+    const canvas = document.getElementById('game-canvas');
+    canvas.addEventListener('mousedown', e => {
+      this.dragging = true; this.lastMouseX = e.clientX;
+      if (e.button === 0 && e.target === canvas) this.attackSlash();
+    });
+    window.addEventListener('mouseup', () => { this.dragging = false; });
+    window.addEventListener('mousemove', e => {
+      if (!this.dragging) return;
+      this.camYaw -= (e.clientX - this.lastMouseX) * 0.006;
+      this.lastMouseX = e.clientX;
+    });
+
+    document.getElementById('btn-cam').onclick = () => this.toggleCamera();
+    document.getElementById('btn-mute').onclick = () => AudioEngine.toggleMute();
+    document.getElementById('btn-inv').onclick = () => UI.openModal('inv-modal');
+    document.getElementById('btn-skill').onclick = () => UI.openModal('skill-modal');
+    document.getElementById('btn-codex').onclick = () => UI.openModal('codex-modal');
+    document.getElementById('act-slash').onclick = () => this.attackSlash();
+    document.getElementById('act-shock').onclick = () => this.attackShockwave();
+    document.getElementById('act-sock').onclick = () => this.useBigSock();
+    document.getElementById('act-heal').onclick = () => this.useBread();
+    document.getElementById('act-bat').onclick = () => this.useBattery();
+    document.getElementById('interact-prompt').onclick = () => this.interact();
+
+    document.querySelectorAll('.touch-btn').forEach(btn => {
+      const k = btn.dataset.key;
+      btn.addEventListener('touchstart', e => { e.preventDefault(); this.keys[k] = true; });
+      btn.addEventListener('touchend', e => { e.preventDefault(); this.keys[k] = false; });
+    });
+  },
+
+  toggleCamera() {
+    this.firstPerson = !this.firstPerson;
+    document.getElementById('btn-cam').textContent = this.firstPerson ? '👁️ 1st' : '🎥 3rd';
+  },
+
+  attackSlash() {
+    if (!this.running || this.player.attackCd > 0) return;
+    this.player.attackCd = 0.35;
+    this.player.swingTimer = 0.25;
+    AudioEngine.sfxSword();
+
+    // Visual slash arc
+    const arc = new THREE.Mesh(
+      new THREE.RingGeometry(1.2, 2.2, 16, 1, 0, Math.PI * 1.1),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+    );
+    arc.rotation.x = -Math.PI / 2;
+    arc.rotation.z = this.playerMesh.rotation.y - 0.5;
+    arc.position.copy(this.playerMesh.position);
+    arc.position.y += 1.3;
+    this.scene.add(arc);
+    this.slashArcs.push({ mesh: arc, life: 0.2 });
+
+    this.enemies.forEach(e => {
+      if (e.dead) return;
+      if (e.mesh.position.distanceTo(this.playerMesh.position) < 4.5) {
+        this.damageEnemy(e, this.player.atk + Math.floor(Math.random() * 6), '#38bdf8');
+      }
+    });
+  },
+
+  attackShockwave() {
+    if (!this.running || this.player.shockCd > 0 || this.player.energy < 25) {
+      if (this.player.energy < 25) UI.showToast('Not enough Shockwave Energy!');
+      return;
+    }
+    this.player.energy -= 25;
+    this.player.shockCd = 1.4;
+    AudioEngine.sfxShock();
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.6, 1.4, 32),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.copy(this.playerMesh.position);
+    ring.position.y = 0.25;
+    this.scene.add(ring);
+    this.shockwaves.push({ mesh: ring, life: 0.65 });
+
+    const baseDmg = 36 + this.player.skills.shock * 14;
+    const paraDur = 2.4 + this.player.skills.shock * 0.6;
+    this.enemies.forEach(e => {
+      if (e.dead) return;
+      if (e.mesh.position.distanceTo(this.playerMesh.position) < 9.5) {
+        const bonus = (e.type === 'king' && e.socked) ? 2.1 : 1.0;
+        e.paralyze = Math.max(e.paralyze, paraDur);
+        this.damageEnemy(e, Math.floor(baseDmg * bonus), '#7dd3fc', e.type === 'king' && e.socked ? '⚡ SOCKED! ' : '⚡');
+      }
+    });
+    UI.updateHUD();
+  },
+
+  useBigSock() {
+    if (!this.player.hasBigSock) return;
+    const king = this.enemies.find(e => e.type === 'king' && !e.dead);
+    if (!king || king.mesh.position.distanceTo(this.playerMesh.position) > 10) {
+      UI.showToast('Use the Human Big Sock near King Andara Park!');
+      return;
+    }
+    AudioEngine.sfxSock();
+    king.socked = true;
+    king.paralyze = 7.0;
+    this.damageEnemy(king, 65, '#facc15', '🧦 SUFFOCATED! ');
+    if (!king.sockMesh) {
+      const sm = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.1, 1.0, 2.2, 12),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x38bdf8, emissiveIntensity: 0.3, transparent: true, opacity: 0.88 })
+      );
+      sm.position.y = 2.2;
+      king.mesh.add(sm);
+      king.sockMesh = sm;
+    }
+    UI.showToast('King Andara Park is trapped in the Human Big Sock! Finish with Shockwave [K]!');
+    VoiceEngine.speak('Impossible! Take this Human Big Sock off of me! I cannot breathe!', 'doom');
+  },
+
+  damageEnemy(e, dmg, color = '#facc15', prefix = '') {
+    e.hp = Math.max(0, e.hp - dmg);
+    AudioEngine.sfxHit();
+    UI.floatDamage(e.mesh.position, `${prefix}-${dmg}`, color);
+    if (e.hp <= 0) {
+      e.dead = true;
+      e.mesh.visible = false;
+      this.gainXp(e.xp);
+      this.player.gold += e.gold;
+      AudioEngine.sfxGold();
+      UI.showToast(`Defeated ${e.name}! +${e.xp} XP, +${e.gold} Gold`);
+      if (e.type === 'feronico' && this.questStep === 2) {
+        this.questStep = 3;
+        UI.showDialogue('Mega Boot Man', 'Hero', 'Wisdom prevails over your poison, Feronico! Now I will bring the stolen wealth of Espiya Esperanza back to Calbino.', 'hero');
+      }
+      if (e.type === 'king') {
+        this.victory();
+      }
+    }
+    UI.updateHUD();
+  },
+
+  gainXp(amt) {
+    this.player.xp += amt;
+    while (this.player.xp >= this.player.nextXp) {
+      this.player.xp -= this.player.nextXp;
+      this.player.level++;
+      this.player.nextXp = Math.floor(this.player.nextXp * 1.35);
+      this.player.skillPoints++;
+      this.player.maxHp += 15; this.player.hp = this.player.maxHp;
+      this.player.maxEnergy += 10; this.player.energy = this.player.maxEnergy;
+      AudioEngine.sfxLevelUp();
+      UI.showToast(`LEVEL UP! You are now Level ${this.player.level}! (+1 Skill Point)`);
+    }
+  },
+
+  useBread() {
+    if (this.player.bread <= 0) return;
+    this.player.bread--;
+    this.player.hp = Math.min(this.player.maxHp, this.player.hp + 65);
+    this.player.poisonTimer = 0;
+    UI.showToast('Ate Poverty Bread: +65 HP & cured poison.');
+    UI.updateHUD();
+  },
+
+  useBattery() {
+    if (this.player.batteries <= 0) return;
+    this.player.batteries--;
+    this.player.energy = Math.min(this.player.maxEnergy, this.player.energy + 70);
+    UI.showToast('Used Storm Battery: +70 Shockwave Energy.');
+    UI.updateHUD();
+  },
+
+  donateGold() {
+    if (this.player.gold < 50) { UI.showToast('Need 50 Gold to donate!'); return; }
+    this.player.gold -= 50;
+    this.player.karma += 20;
+    const heal = 35 + this.player.skills.humility * 20;
+    this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+    AudioEngine.sfxGold();
+    UI.showToast(`Donated 50 Gold to the poor! +20 Karma & +${heal} HP`);
+    UI.updateHUD();
+    if (!document.getElementById('inv-modal').classList.contains('hidden')) UI.renderInventory();
+  },
+
+  upgradeSkill(key) {
+    if (this.player.skillPoints <= 0) return;
+    this.player.skillPoints--;
+    this.player.skills[key]++;
+    if (key === 'iron') this.player.atk += 6;
+    if (key === 'humility') { this.player.maxHp += 25; this.player.hp += 25; }
+    if (key === 'stride') this.player.spd += 1.6;
+    AudioEngine.sfxLevelUp();
+    UI.renderSkills();
+    UI.updateHUD();
+  },
+
+  interact() {
+    const pos = this.playerMesh.position;
+    // Calbino
+    const calbino = this.npcs.find(n => n.id === 'calbino');
+    if (calbino && pos.distanceTo(calbino.mesh.position) < 5.2) {
+      if (this.questStep === 0) {
+        this.questStep = 1;
+        UI.showDialogue('Calbino', 'Poor Elder', 'Hey stranger! May you steal from the bank of Espiya Esperanza so that I cannot be poor anymore and live without grief and hunger?', 'elder', [
+          { label: 'Yes! As Mega Boot Man, I will help you!', onClick: () => UI.showToast('Quest Updated: Head East to Espiya Esperanza Bank!') }
+        ]);
+      } else if (this.questStep === 3) {
+        this.questStep = 4;
+        this.player.karma += 50;
+        this.player.bread += 2;
+        this.player.batteries += 1;
+        this.gainXp(120);
+        UI.showDialogue('Calbino', 'Poor Elder', 'Thanks for your help! Even when you steal, your humility saves the poor. Now beware King Andara Park! Visit the Human Big Sock Market to the South!', 'elder');
+      } else {
+        UI.showDialogue('Calbino', 'Poor Elder', 'May humility guide your Boot Sword, Mega Boot Man. You can donate gold to the poor from your Inventory [I].', 'elder');
+      }
+      UI.updateHUD();
+      return;
+    }
+
+    // Bank Vault
+    if (this.bankVault && pos.distanceTo(this.bankVault.position) < 6 && this.questStep <= 1) {
+      this.questStep = 2;
+      this.player.gold += 150;
+      AudioEngine.sfxGold();
+      UI.showDialogue('Feronico', 'Boss 1 — Greedy Robber', 'Wahahaha! Denial! I carry the Poisonous Sword! Your humility ends here at Espiya Esperanza!', 'doom');
+      UI.updateHUD();
+      return;
+    }
+
+    // Human Big Sock Market
+    if (this.bigSockPickup && !this.player.hasBigSock && pos.distanceTo(this.bigSockPickup.position) < 6) {
+      this.player.hasBigSock = true;
+      this.bigSockPickup.visible = false;
+      this.questStep = 5;
+      AudioEngine.sfxSock();
+      UI.showDialogue('Mega Boot Man', 'Hero', 'I have the giant Human Big Sock! Now to the North Fortress to confront King Andara Park. Press [F] to trap him and [K] for Shockwave!', 'hero');
+      UI.updateHUD();
+      return;
+    }
+
+    // Sock Market Vendor
+    const vendor = this.npcs.find(n => n.id === 'vendor');
+    if (vendor && pos.distanceTo(vendor.mesh.position) < 5) {
+      UI.showDialogue('Sock Market Vendor', 'Merchant', 'Welcome to Human Big Sock Market! That giant sock on the stall is legendary—only a true hero would dare steal it to stop King Andara Park.', 'elder');
+    }
+  },
+
+  victory() {
+    this.running = false;
+    AudioEngine.sfxLevelUp();
+    document.getElementById('end-title').textContent = 'VICTORY — LEGEND OF MEGA BOOT MAN!';
+    document.getElementById('end-desc').textContent = `King Andara Park has fallen to the Human Big Sock and Electric Neuron Shockwave! You finished at Level ${this.player.level} with ${this.player.karma} Karma and ${this.player.gold} Gold.`;
+    document.getElementById('end-modal').classList.remove('hidden');
+    VoiceEngine.speak('Justice is served! Too much greed and corruption leads to defeat. Humility saves the poor of Omega Boot Village.', 'hero');
+  },
+
+  gameOver() {
+    this.running = false;
+    document.getElementById('end-title').textContent = 'DEFEATED';
+    document.getElementById('end-desc').textContent = 'Megalon fell in battle against greed and corruption. Rise again to save the poor!';
+    document.getElementById('end-modal').classList.remove('hidden');
+  },
+
+  updateMiniMap() {
+    const c = document.getElementById('minimap');
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    const scale = 1.15;
+    const cx = c.width / 2, cy = c.height / 2;
+    const px = this.playerMesh.position.x, pz = this.playerMesh.position.z;
+    const dot = (x, z, col, r = 3.5) => {
+      const mx = cx + (x - px) * scale;
+      const mz = cy + (z - pz) * scale;
+      if (mx < 2 || mx > c.width - 2 || mz < 2 || mz > c.height - 2) return;
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.arc(mx, mz, r, 0, Math.PI * 2); ctx.fill();
+    };
+    // Landmarks
+    dot(36, 0, '#facc15', 5); // Bank
+    dot(0, 28, '#e11d48', 5); // Sock Market
+    dot(0, -40, '#f43f5e', 6); // Fortress
+    this.npcs.forEach(n => dot(n.mesh.position.x, n.mesh.position.z, '#4ade80', 3.5));
+    this.enemies.forEach(e => { if (!e.dead) dot(e.mesh.position.x, e.mesh.position.z, e.type === 'guard' ? '#fb7185' : '#ef4444', e.type === 'guard' ? 3 : 4.5); });
+    // Player
+    dot(px, pz, '#38bdf8', 4.5);
+  },
+
+  updateNameplates() {
+    const layer = document.getElementById('nameplates-layer');
+    layer.innerHTML = '';
+    const items = [];
+    this.npcs.forEach(n => items.push({ pos: n.mesh.position, text: n.name, color: n.color }));
+    this.enemies.forEach(e => { if (!e.dead) items.push({ pos: e.mesh.position, text: `${e.name} (${Math.ceil(e.hp)})`, color: e.type === 'guard' ? '#fda4af' : '#facc15' }); });
+    items.forEach(it => {
+      if (it.pos.distanceTo(this.playerMesh.position) > 32) return;
+      const v = it.pos.clone(); v.y += 3.1; v.project(this.camera);
+      if (v.z > 1) return;
+      const x = (v.x * 0.5 + 0.5) * window.innerWidth;
+      const y = (-v.y * 0.5 + 0.5) * window.innerHeight;
+      const el = document.createElement('div');
+      el.className = 'nameplate text-[11px] font-bold px-2 py-0.5 rounded bg-slate-950/65';
+      el.style.left = `${x}px`; el.style.top = `${y}px`; el.style.color = it.color;
+      el.textContent = it.text;
+      layer.appendChild(el);
+    });
+  },
+
+  animate() {
+    requestAnimationFrame(() => this.animate());
+    if (!this.running) return;
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const p = this.player;
+
+    // Cooldowns & regen
+    p.attackCd = Math.max(0, p.attackCd - dt);
+    p.shockCd = Math.max(0, p.shockCd - dt);
+    p.energy = Math.min(p.maxEnergy, p.energy + 7 * dt);
+    if (p.poisonTimer > 0) {
+      p.poisonTimer -= dt;
+      p.hp = Math.max(0, p.hp - 4.5 * dt);
+      if (p.hp <= 0) this.gameOver();
+    }
+
+    // Camera rotate Q/E
+    if (this.keys['KeyQ']) this.camYaw += 2.0 * dt;
+    if (this.keys['KeyE'] && !document.getElementById('interact-prompt').classList.contains('hidden')) {
+      // handled on keydown
+    }
+
+    // Movement relative to camera
+    let mx = 0, mz = 0;
+    if (this.keys['KeyW'] || this.keys['ArrowUp']) mz -= 1;
+    if (this.keys['KeyS'] || this.keys['ArrowDown']) mz += 1;
+    if (this.keys['KeyA'] || this.keys['ArrowLeft']) mx -= 1;
+    if (this.keys['KeyD'] || this.keys['ArrowRight']) mx += 1;
+    if (mx || mz) {
+      const len = Math.hypot(mx, mz);
+      mx /= len; mz /= len;
+      const sin = Math.sin(this.camYaw), cos = Math.cos(this.camYaw);
+      const wx = mx * cos + mz * sin;
+      const wz = -mx * sin + mz * cos;
+      this.playerMesh.position.x = Math.max(-65, Math.min(65, this.playerMesh.position.x + wx * p.spd * dt));
+      this.playerMesh.position.z = Math.max(-65, Math.min(65, this.playerMesh.position.z + wz * p.spd * dt));
+      this.playerMesh.rotation.y = Math.atan2(wx, wz);
+    }
+
+    // Jump
+    if (this.keys['Space'] && p.grounded) { p.yVel = 9.5; p.grounded = false; AudioEngine.sfxJump(); }
+    if (!p.grounded) {
+      p.yVel -= 24 * dt;
+      this.playerMesh.position.y += p.yVel * dt;
+      if (this.playerMesh.position.y <= 0) { this.playerMesh.position.y = 0; p.yVel = 0; p.grounded = true; }
+    }
+
+    // Sword swing anim
+    if (p.swingTimer > 0) {
+      p.swingTimer -= dt;
+      this.swordGroup.rotation.x = Math.sin(p.swingTimer * 24) * 1.4;
+    } else this.swordGroup.rotation.x = 0.25;
+
+    // Camera position
+    if (this.firstPerson) {
+      this.camera.position.set(this.playerMesh.position.x, this.playerMesh.position.y + 2.3, this.playerMesh.position.z);
+      this.camera.lookAt(
+        this.playerMesh.position.x - Math.sin(this.camYaw) * 10,
+        this.playerMesh.position.y + 2.1,
+        this.playerMesh.position.z - Math.cos(this.camYaw) * 10
+      );
+    } else {
+      const dist = 11.5;
+      this.camera.position.set(
+        this.playerMesh.position.x + Math.sin(this.camYaw) * dist,
+        this.playerMesh.position.y + 7.2,
+        this.playerMesh.position.z + Math.cos(this.camYaw) * dist
+      );
+      this.camera.lookAt(this.playerMesh.position.x, this.playerMesh.position.y + 1.8, this.playerMesh.position.z);
+    }
+
+    // Shards pickup
+    this.shards.forEach(s => {
+      if (s.collected) return;
+      s.mesh.rotation.y += 2 * dt;
+      if (s.mesh.position.distanceTo(this.playerMesh.position) < 2.2) {
+        s.collected = true; s.mesh.visible = false;
+        p.shards++; p.atk += 3;
+        AudioEngine.sfxGold();
+        UI.showToast(`Collected Storm Iron Shard (${p.shards}/3)! +3 ATK`);
+        UI.updateHUD();
+      }
+    });
+    if (this.bigSockPickup && !p.hasBigSock) this.bigSockPickup.rotation.y += 1.4 * dt;
+    if (this.bankVault) this.bankVault.rotation.y += 0.8 * dt;
+
+    // Enemies AI & Boss HUD
+    let activeBoss = null;
+    this.enemies.forEach(e => {
+      if (e.dead) return;
+      const dist = e.mesh.position.distanceTo(this.playerMesh.position);
+      if (e.paralyze > 0) {
+        e.paralyze -= dt;
+        e.mesh.position.x += Math.sin(Date.now() * 0.08) * 0.03;
+      } else if (dist < 18) {
+        if (e.type === 'feronico' || e.type === 'king') {
+          activeBoss = e;
+          if (!e.aggroed) {
+            e.aggroed = true;
+            if (e.type === 'king') {
+              VoiceEngine.speak('I am King Andara Park! Evil is better than good! You cannot stop my killing squad!', 'doom');
+            } else {
+              VoiceEngine.speak('Feronico will melt you with the Poisonous Sword!', 'doom');
+            }
+          }
+        }
+        if (dist > 2.4) {
+          const dir = this.playerMesh.position.clone().sub(e.mesh.position).normalize();
+          e.mesh.position.addScaledVector(dir, e.spd * dt);
+          e.mesh.rotation.y = Math.atan2(dir.x, dir.z);
+        } else if (e.cd <= 0) {
+          e.cd = e.type === 'guard' ? 1.4 : 1.15;
+          const dmg = Math.max(3, e.atk - Math.floor(p.def * 0.45));
+          p.hp = Math.max(0, p.hp - dmg);
+          UI.floatDamage(this.playerMesh.position, `-${dmg}`, '#fb7185');
+          if (e.type === 'feronico') {
+            p.poisonTimer = 4.5;
+            AudioEngine.sfxPoison();
+          } else AudioEngine.sfxHit();
+          if (p.hp <= 0) this.gameOver();
+        }
+      }
+      e.cd = Math.max(0, e.cd - dt);
+    });
+
+    const bossHud = document.getElementById('boss-hud');
+    if (activeBoss) {
+      bossHud.classList.remove('hidden');
+      document.getElementById('boss-name').textContent = activeBoss.name.toUpperCase();
+      document.getElementById('boss-hp-text').textContent = `${Math.ceil(activeBoss.hp)} / ${activeBoss.maxHp}`;
+      document.getElementById('boss-hp-bar').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+      document.getElementById('boss-sub').textContent = activeBoss.type === 'king'
+        ? (activeBoss.socked ? '🧦 TRAPPED IN BIG SOCK! UNLEASH SHOCKWAVE [K]!' : (p.hasBigSock ? 'Press [F] to trap King in the Human Big Sock!' : 'Steal the Human Big Sock in the South Market!'))
+        : 'Beware his Poisonous Sword! Use Shockwave [K] to paralyze!';
+    } else bossHud.classList.add('hidden');
+
+    // Effects update
+    for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+      const s = this.shockwaves[i];
+      s.life -= dt;
+      s.mesh.scale.addScalar(dt * 12);
+      s.mesh.material.opacity = Math.max(0, s.life * 1.3);
+      if (s.life <= 0) { this.scene.remove(s.mesh); this.shockwaves.splice(i, 1); }
+    }
+    for (let i = this.slashArcs.length - 1; i >= 0; i--) {
+      const a = this.slashArcs[i];
+      a.life -= dt;
+      a.mesh.material.opacity = Math.max(0, a.life * 4);
+      if (a.life <= 0) { this.scene.remove(a.mesh); this.slashArcs.splice(i, 1); }
+    }
+    if (this.particles) this.particles.rotation.y += 0.04 * dt;
+
+    // Prompt check
+    let promptText = '';
+    if (this.playerMesh.position.distanceTo(this.npcs[0].mesh.position) < 5.2) promptText = '[E] Talk to Calbino';
+    else if (this.questStep <= 1 && this.playerMesh.position.distanceTo(this.bankVault.position) < 6) promptText = '[E] Steal Espiya Esperanza Bank Vault';
+    else if (!p.hasBigSock && this.playerMesh.position.distanceTo(this.bigSockPickup.position) < 6) promptText = '[E] Steal Giant Human Big Sock';
+    else if (this.playerMesh.position.distanceTo(this.npcs[1].mesh.position) < 5) promptText = '[E] Talk to Sock Vendor';
+    const promptEl = document.getElementById('interact-prompt');
+    if (promptText) { promptEl.textContent = promptText; promptEl.classList.remove('hidden'); }
+    else promptEl.classList.add('hidden');
+
+    this.updateMiniMap();
+    this.updateNameplates();
+    UI.updateHUD();
+    this.renderer.render(this.scene, this.camera);
+  }
+};
+
+// ============================================================================
+// INIT CLASS SELECTION ON LOAD
+// ============================================================================
+window.onload = function() {
+  document.querySelectorAll('.class-card').forEach(card => {
+    card.addEventListener('click', () => {
+      document.querySelectorAll('.class-card').forEach(c => {
+        c.classList.remove('border-2', 'border-sky-400', 'bg-sky-950/40');
+        c.classList.add('border', 'border-slate-700');
+      });
+      card.classList.remove('border-slate-700');
+      card.classList.add('border-2', 'border-sky-400', 'bg-sky-950/40');
+      UI.selectedClass = card.dataset.class;
+    });
+  });
+  document.getElementById('btn-start-game').addEventListener('click', () => Game.start(UI.selectedClass));
+};
+</script>
+</body>
+</html>
